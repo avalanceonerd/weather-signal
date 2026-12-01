@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "event_id": "example-event-001",
+  "episode_id": "example-rain-001",
+  "location_id": "demo-point",
+  "event_type": "rain.tomorrow",
+  "severity": "notice",
+  "status": "new",
+  "valid_from": "2030-04-01T18:00:00Z",
+  "expires_at": "2030-04-02T00:00:00Z",
+  "sources": [
+    "demo-provider-a",
+    "demo-provider-b"
+  ],
+  "title": "明日降雨提醒",
+  "body": "两个来源组预计明日有雨。此事件使用虚构数据。"
+}

@@ -1,0 +1,12 @@
+.git
+**/.env*
+**/secrets
+**/config
+**/data
+**/*.db*
+**/*.sqlite*
+**/*.pem
+**/*.key
+**/*.log
+**/__pycache__
+.venv
