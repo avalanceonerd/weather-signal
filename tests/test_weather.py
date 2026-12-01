@@ -21,6 +21,16 @@ DAY = "2030-01-02"
 
 
 class Rules(unittest.TestCase):
+    def test_warming_threshold_and_recovery(self):
+        self.assertIsNone(update_rule("warming", 7.9, {}, NOW)[1])
+        state, change = update_rule("warming", 8, {}, NOW)
+        self.assertEqual(change, "new")
+        self.assertEqual(update_rule("warming", None, state, NOW+3600), (state, None))
+        state, _ = update_rule("warming", 4, state, NOW+3600)
+        self.assertEqual(state["level"], 1)
+        state, _ = update_rule("warming", 3.9, state, NOW+7200)
+        self.assertIsNone(update_rule("warming", 10, state, NOW+10800)[1])
+        self.assertEqual(update_rule("warming", 10, state, NOW+21600, warming_c=10)[1], "new")
     def test_quiet_disagreement(self):
         self.assertEqual(consensus([("a",1),("b",0),("c",0)])[0],"quiet")
 
@@ -79,6 +89,13 @@ class Integration(unittest.TestCase):
         self.assertEqual(self.db.execute("SELECT count(*) FROM events").fetchone()[0],2)
         self.assertEqual(self.db.execute("SELECT count(*) FROM deliveries").fetchone()[0],0)
 
+    def test_short_and_daily_warming(self):
+        sample = {"rise": 8, "days": {"2030-01-01": {"high": 20}, DAY: {"high": 26}}}
+        tick(self.db, self.cfg, NOW, {"open_meteo": Mock(return_value=sample)})
+        events = [json.loads(row[0]) for row in self.db.execute("SELECT data FROM events")]
+        self.assertEqual({e["event_type"] for e in events}, {"warming","forecast.tomorrow"})
+        self.assertIn("最高温明显上升", next(e["body"] for e in events if e["event_type"]=="forecast.tomorrow"))
+
     def test_failed_source_quiet_and_auditable(self):
         def fetch(src,*_):
             if src["id"] == "icon":
@@ -134,6 +151,13 @@ class Integration(unittest.TestCase):
 
 
 class Providers(unittest.TestCase):
+    def test_rise_uses_peak_within_six_hours(self):
+        data = {"current":{"time":NOW,"temperature_2m":12}, "hourly":{
+            "time":[NOW+i*3600 for i in range(8)], "temperature_2m":[12,13,16,20,18,16,15,30],
+            "weather_code":[0]*8, "wind_gusts_10m":[2]*8}}
+        self.assertEqual(normalize_hourly(data,NOW,ZoneInfo("UTC"))["rise"],8)
+        data["hourly"]["temperature_2m"][3] = None
+        self.assertIsNone(normalize_hourly(data,NOW,ZoneInfo("UTC"))["rise"])
     def test_missing_hour_is_unknown(self):
         data = {"current":{"time":NOW,"temperature_2m":21},"hourly":{
             "time":[NOW,NOW+3600],"temperature_2m":[21,15],"weather_code":[0,0],"wind_gusts_10m":[4,5]}}

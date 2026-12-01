@@ -2,6 +2,8 @@
 dry_run = true
 assessment_hour = 20
 trend_provider = "gfs"
+warming_c = 8         # Future 6-hour high minus current forecast; re-arm below 4°C.
+daily_warming_c = 6   # Tomorrow's high minus today's high; requires upstream consensus.
 
 [location]
 id = "demo"

@@ -58,6 +58,7 @@ def normalize_hourly(data, now, zone):
     current = data["current"]
     temp = current["temperature_2m"] if abs(now - current["time"]) <= 3600 else None
     return {"days": days, "drop": temp - min(temps) if temps and temp is not None else None,
+            "rise": max(temps) - temp if temps and temp is not None else None,
             "gust": max(gusts, default=None)}
 
 

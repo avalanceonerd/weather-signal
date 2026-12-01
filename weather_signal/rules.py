@@ -17,15 +17,16 @@ def consensus(votes, weights=None):
     return ("notify" if supported >= 2 and score >= 2/3 - 1e-12 else "quiet"), score
 
 
-def update_rule(kind, value, state, now):
+def update_rule(kind, value, state, now, *, warming_c=8):
     state = dict(state)
     if value is None:
         return state, None
     level = state.get("level", 0)
-    if kind == "cooling":
+    if kind in ("cooling", "warming"):
+        trigger = warming_c if kind == "warming" else 6
         if value < 4:
             state["level"] = 0
-        elif value >= 6 and not level and now - state.get("last", -21600) >= 21600:
+        elif value >= trigger and not level and now - state.get("last", -21600) >= 21600:
             state.update(level=1, last=now)
             return state, "new"
     else:

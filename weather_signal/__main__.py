@@ -1,6 +1,7 @@
 import argparse
 import json
 import logging
+import math
 import os
 import time
 import tomllib
@@ -18,6 +19,10 @@ def config(path):
     with open(path, "rb") as f:
         cfg = tomllib.load(f)
     point = cfg["location"]
+    for name, minimum, default in (("warming_c", 4, 8), ("daily_warming_c", 0, 6)):
+        threshold = cfg.get(name, default)
+        if type(threshold) not in (int, float) or not math.isfinite(threshold) or threshold <= minimum:
+            raise ValueError(f"{name} must be a finite number above {minimum}")
     ZoneInfo(point["timezone"])
     if not point["id"] or not (-90 <= point["latitude"] <= 90 and -180 <= point["longitude"] <= 180):
         raise ValueError("invalid location")

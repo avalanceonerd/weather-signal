@@ -20,6 +20,8 @@ def daily(db, cfg, now, local):
         return
     samples, rain, wind, highs, lows = {}, [], [], [], []
     grouped = defaultdict(list)
+    warming = []
+    daily_rise = cfg.get("daily_warming_c", 6)
     for src in cfg["providers"]:
         if src["kind"] in ("qweather_alert", "qweather_minute"):
             continue
@@ -39,17 +41,21 @@ def daily(db, cfg, now, local):
         for key, votes in (("high", highs), ("low", lows)):
             a, b = prev.get(key), nxt.get(key)
             votes.append((group, a-b >= 6 if None not in (a, b) else None))
+        current_high, next_high = prev.get("high"), nxt.get("high")
+        warming.append((group, next_high-current_high >= daily_rise
+                        if None not in (current_high, next_high) else None))
     history = db.execute("SELECT d.data,f.wet FROM decisions d JOIN feedback f USING(point,day) "
                          "WHERE point=? AND day>=? AND day<? ORDER BY day",
                          (point, (today-timedelta(days=90)).isoformat(), today.isoformat()))
     groups = sorted({g for g, _ in rain})
     weights = validated_weights([(json.loads(r[0])["group_votes"], bool(r[1])) for r in history], groups) if groups else {}
     results = {"rain": consensus(rain, weights), "gust": consensus(wind),
-               "cool_high": consensus(highs), "cool_low": consensus(lows)}
-    record = dict(rule_version=1, at=now, samples=samples, results=results, weights=weights,
+               "cool_high": consensus(highs), "cool_low": consensus(lows), "warm_high": consensus(warming)}
+    record = dict(rule_version=2, daily_warming_c=daily_rise, at=now, samples=samples, results=results, weights=weights,
                   group_votes={g: mean(v) for g, v in grouped.items()})
     db.execute("INSERT INTO decisions VALUES(?,?,?)", (point, day, json.dumps(record)))
     labels = {"rain": "降雨", "gust": "强阵风", "cool_high": "最高温下降", "cool_low": "最低温下降"}
+    labels["warm_high"] = "最高温明显上升"
     hits = [labels[k] for k, v in results.items() if v[0] == "notify"]
     if hits:
         emit(db, cfg, "tomorrow/"+day, day, "forecast.tomorrow", "new", "notice",
@@ -106,15 +112,15 @@ def process(db, cfg, source, sample, now):
     put(db, f"cache/{point}/{ident}", dict(received=now, **sample))
     if ident != cfg.get("trend_provider"):
         return
-    for kind, field, units in (("cooling", "drop", "°C"), ("gust", "gust", "m/s")):
+    for kind, field, units in (("cooling", "drop", "°C"), ("warming", "rise", "°C"), ("gust", "gust", "m/s")):
         key = f"rule/{point}/{kind}"
         old = get(db, key, {})
-        state, change = update_rule(kind, sample.get(field), old, now)
+        state, change = update_rule(kind, sample.get(field), old, now, warming_c=cfg.get("warming_c", 8))
         if change:
             if change == "new":
                 state["start"] = now
             urgent = kind == "gust" and state["level"] == 2
-            title = "阵风提醒" if kind == "gust" else "降温提醒"
+            title = {"gust": "阵风提醒", "cooling": "降温提醒", "warming": "快速升温提醒"}[kind]
             emit(db, cfg, key+str(state["start"]), state["level"], kind, change,
                  "urgent" if urgent else "notice", title, f"{title}：{sample[field]:.1f} {units}",
                  [ident], now, now+(10800 if kind == "gust" else 21600))
