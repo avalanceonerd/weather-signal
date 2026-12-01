@@ -1,5 +1,6 @@
 import json
 import logging
+from math import ceil
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta
@@ -112,6 +113,11 @@ def process(db, cfg, source, sample, now):
     put(db, f"cache/{point}/{ident}", dict(received=now, **sample))
     if ident != cfg.get("trend_provider"):
         return
+    apply_trends(db, cfg, sample, now, {k: [ident] for k in ("drop", "rise", "gust")})
+
+
+def apply_trends(db, cfg, sample, now, sources):
+    point = cfg["location"]["id"]
     for kind, field, units in (("cooling", "drop", "°C"), ("warming", "rise", "°C"), ("gust", "gust", "m/s")):
         key = f"rule/{point}/{kind}"
         old = get(db, key, {})
@@ -123,7 +129,7 @@ def process(db, cfg, source, sample, now):
             title = {"gust": "阵风提醒", "cooling": "降温提醒", "warming": "快速升温提醒"}[kind]
             emit(db, cfg, key+str(state["start"]), state["level"], kind, change,
                  "urgent" if urgent else "notice", title, f"{title}：{sample[field]:.1f} {units}",
-                 [ident], now, now+(10800 if kind == "gust" else 21600))
+                 sources[field], now, now+(10800 if kind == "gust" else 21600))
         put(db, key, state)
 
 
@@ -170,6 +176,21 @@ def tick(db, cfg, now, registry=None):
                     else:
                         put(db, key, slot)
     with db:
+        if not cfg.get("trend_provider") and get(db, "trend-hour/"+point["id"]) != now//3600:
+            fields, sources = {}, {}
+            for field in ("rise", "drop", "gust"):
+                by_group = defaultdict(list)
+                sources[field] = []
+                for src in cfg["providers"]:
+                    cached = get(db, f"cache/{point['id']}/{src['id']}", {})
+                    if cached.get(field) is not None and cached["received"]//3600 == now//3600:
+                        by_group[src["group"]].append(cached[field])
+                        sources[field].append(src["id"])
+                values = sorted((mean(v) for v in by_group.values()), reverse=True)
+                if len(values) >= 2:
+                    fields[field] = values[ceil(2*len(values)/3)-1]
+            apply_trends(db, cfg, fields, now, sources)
+            put(db, "trend-hour/"+point["id"], now//3600)
         if assessment and not retry_waiting:
             daily(db, cfg, now, local)
         if get(db, "cleanup") != local.date().isoformat():

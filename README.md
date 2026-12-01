@@ -26,3 +26,14 @@ Weather Signal 是一个面向自托管用户的天气异常提醒项目。它�
 | 规划 Docker 部署和版本升级 | [镜像与部署约定](docs/container.md) · [Compose 示例](deploy/compose.example.yaml) |
 
 Python 核心和 SQLite 设计为一个容器。使用自有 Webhook 服务时只需核心；选用 Bark 时再启动适配器。提供方凭证、地点和通知地址由各部署自行配置。参与迭代可先在 issue 说明数据源覆盖范围、字段定义、授权方式和可回放的虚构样例。
+
+## 版本与镜像
+
+[GitHub Releases](https://github.com/avalanceonerd/weather-signal/releases) 提供 Linux/amd64 核心镜像和可选 Bark 接收器的压缩归档、校验文件与镜像摘要。下载归档后可运行 docker load -i 文件名，或用 GHCR 按版本拉取：
+
+```sh
+docker pull ghcr.io/avalanceonerd/weather-signal:0.1.0
+docker pull ghcr.io/avalanceonerd/weather-signal-bark:0.1.0
+```
+
+维护者按语义化版本更新 VERSION，在测试通过的提交打相应 vX.Y.Z 标签。发布工作流校验标签、运行测试、构建并发布两个同版本镜像。修订使用新版本号；精确复现使用 Release 中的镜像摘要。

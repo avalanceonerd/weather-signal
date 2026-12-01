@@ -1,7 +1,6 @@
 # Demonstration coordinates at the equator. Replace locally before deployment.
 dry_run = true
 assessment_hour = 20
-trend_provider = "gfs"
 warming_c = 8         # Future 6-hour high minus current forecast; re-arm below 4°C.
 daily_warming_c = 6   # Tomorrow's high minus today's high; requires upstream consensus.
 
@@ -10,6 +9,12 @@ id = "demo"
 latitude = 0.0
 longitude = 0.0
 timezone = "UTC"
+
+[[providers]]
+id = "met"
+kind = "met_norway"
+group = "met-global"
+interval_seconds = 3600
 
 [[providers]]
 id = "gfs"

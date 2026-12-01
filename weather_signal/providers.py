@@ -126,5 +126,34 @@ def caiyun(source, point, now):
     return {"days": days}
 
 
-PROVIDERS = {"open_meteo": open_meteo, "qweather_daily": qweather, "qweather_alert": qweather,
+def met_norway(source, point, now):
+    url = "https://api.met.no/weatherapi/locationforecast/2.0/compact?" + urlencode(
+        {"lat": round(point["latitude"], 4), "lon": round(point["longitude"], 4)})
+    props = json.loads(request(url, headers={
+        "User-Agent": "Weather-Signal/0.1 (https://github.com/avalanceonerd/weather-signal)"
+    }))["properties"]
+    updated = datetime.fromisoformat(props["meta"]["updated_at"]).timestamp()
+    if not -300 <= now - updated <= 86400:
+        raise ValueError("stale MET forecast")
+    hourly = {k: [] for k in ("time", "temperature_2m", "wind_gusts_10m", "weather_code")}
+    base = now // 3600 * 3600
+    temp = None
+    for row in props["timeseries"]:
+        ts = int(datetime.fromisoformat(row["time"]).timestamp())
+        parts = row["data"]
+        instant = parts["instant"]["details"]
+        symbol = parts.get("next_1_hours", {}).get("summary", {}).get("symbol_code", "").split("_")[0]
+        code = 61 if "rain" in symbol else 0 if symbol in (
+            "clearsky", "fair", "partlycloudy", "cloudy", "fog") else None
+        hourly["time"].append(ts)
+        hourly["temperature_2m"].append(instant.get("air_temperature"))
+        hourly["wind_gusts_10m"].append(instant.get("wind_speed_of_gust"))
+        hourly["weather_code"].append(code)
+        if ts == base:
+            temp = instant.get("air_temperature")
+    return normalize_hourly({"hourly": hourly, "current": {"temperature_2m": temp, "time": base}},
+                            now, ZoneInfo(point["timezone"]))
+
+
+PROVIDERS = {"met_norway": met_norway, "open_meteo": open_meteo, "qweather_daily": qweather, "qweather_alert": qweather,
              "qweather_minute": qweather, "caiyun_daily": caiyun}

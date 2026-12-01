@@ -1,0 +1,52 @@
+name: Publish versioned images
+on:
+  push:
+    tags: ['v*.*.*']
+permissions:
+  contents: write
+  packages: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Check version and run tests
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          test "v$(cat VERSION)" = "$GITHUB_REF_NAME"
+          python -m unittest discover -s tests -v
+      - name: Build, smoke-test and measure both images
+        run: |
+          set -euo pipefail
+          owner=${GITHUB_REPOSITORY_OWNER,,}
+          version=$(cat VERSION)
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          mkdir -p dist
+          echo 'Linux/amd64 images. The tar.gz files support offline docker load.' > notes.md
+          for name in weather-signal weather-signal-bark; do
+            context=.
+            if [[ $name == *-bark ]]; then context=adapters/bark; fi
+            image="ghcr.io/$owner/$name:$version"
+            docker build --platform linux/amd64 \
+              --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+              --label "org.opencontainers.image.version=$version" -t "$image" "$context"
+            if [[ $name == weather-signal ]]; then
+              docker run --rm -v "$PWD/examples/core.toml:/config/core.toml:ro" "$image" check
+            else
+              docker run --rm --entrypoint python "$image" -c 'import server'
+            fi
+            size=$(docker image inspect "$image" --format '{{.Size}}')
+            docker push "$image"
+            digest=$(docker image inspect "$image" --format '{{index .RepoDigests 0}}')
+            docker save "$image" | gzip -1 > "dist/$name-$version-linux-amd64.tar.gz"
+            archive=$(stat -c %s "dist/$name-$version-linux-amd64.tar.gz")
+            printf '\n- `%s` — image inspect %s bytes, archive %s bytes. Digest: `%s`\n' "$image" "$size" "$archive" "$digest" >> notes.md
+          done
+          (cd dist && sha256sum *.tar.gz > SHA256SUMS)
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Weather Signal $GITHUB_REF_NAME" --notes-file notes.md dist/*

@@ -78,11 +78,11 @@ class Integration(unittest.TestCase):
 
     def test_tick_persists_decision_across_restart(self):
         adapter = Mock(return_value={"days":{DAY:{"rain":True}}, "gust":24})
-        tick(self.db,self.cfg,NOW,{"open_meteo":adapter})
+        tick(self.db,self.cfg,NOW,{"open_meteo":adapter,"met_norway":adapter})
         self.db.close()
         self.db = connect(self.path)
-        tick(self.db,self.cfg,NOW+20,{"open_meteo":adapter})
-        self.assertEqual(adapter.call_count,2)
+        tick(self.db,self.cfg,NOW+20,{"open_meteo":adapter,"met_norway":adapter})
+        self.assertEqual(adapter.call_count,3)
         records = self.db.execute("SELECT data FROM decisions").fetchall()
         self.assertEqual(len(records),1)
         self.assertEqual(json.loads(records[0][0])["results"]["rain"][0],"notify")
@@ -91,17 +91,17 @@ class Integration(unittest.TestCase):
 
     def test_short_and_daily_warming(self):
         sample = {"rise": 8, "days": {"2030-01-01": {"high": 20}, DAY: {"high": 26}}}
-        tick(self.db, self.cfg, NOW, {"open_meteo": Mock(return_value=sample)})
+        tick(self.db, self.cfg, NOW, dict.fromkeys(("open_meteo","met_norway"), Mock(return_value=sample)))
         events = [json.loads(row[0]) for row in self.db.execute("SELECT data FROM events")]
         self.assertEqual({e["event_type"] for e in events}, {"warming","forecast.tomorrow"})
         self.assertIn("最高温明显上升", next(e["body"] for e in events if e["event_type"]=="forecast.tomorrow"))
 
     def test_failed_source_quiet_and_auditable(self):
         def fetch(src,*_):
-            if src["id"] == "icon":
+            if src["id"] != "gfs":
                 raise TimeoutError()
             return {"days":{DAY:{"rain":True}}}
-        tick(self.db,self.cfg,NOW,{"open_meteo":fetch})
+        tick(self.db,self.cfg,NOW,{"open_meteo":fetch,"met_norway":fetch})
         record = json.loads(self.db.execute("SELECT data FROM decisions").fetchone()[0])
         self.assertEqual(record["results"]["rain"][0],"insufficient")
         self.assertFalse(record["samples"]["icon"]["fresh"])
