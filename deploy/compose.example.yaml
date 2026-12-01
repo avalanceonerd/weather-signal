@@ -1,11 +1,13 @@
 services:
   core:
-    image: ${CORE_IMAGE:?Set CORE_IMAGE to a released image}
+    build: ..
+    image: weather-signal:local
     restart: unless-stopped
     read_only: true
     volumes:
       - core-data:/data
       - ./config/core.toml:/config/core.toml:ro
+      - ./secrets/core:/run/secrets:ro
     logging:
       options:
         max-size: "10m"
@@ -13,12 +15,13 @@ services:
 
   bark:
     profiles: [bark]
-    image: ${BARK_IMAGE:-weather-signal-bark:local}
+    build: ../adapters/bark
+    image: weather-signal-bark:local
     restart: unless-stopped
     read_only: true
     volumes:
       - bark-data:/data
-      - ./secrets/bark_device_key:/run/secrets/bark_device_key:ro
+      - ./secrets/bark:/run/secrets:ro
 
 volumes:
   core-data:

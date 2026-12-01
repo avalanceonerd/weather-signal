@@ -1,0 +1,45 @@
+# Demonstration coordinates at the equator. Replace locally before deployment.
+dry_run = true
+assessment_hour = 20
+trend_provider = "gfs"
+
+[location]
+id = "demo"
+latitude = 0.0
+longitude = 0.0
+timezone = "UTC"
+
+[[providers]]
+id = "gfs"
+kind = "open_meteo"
+model = "gfs_seamless"
+group = "gfs"
+interval_seconds = 3600
+
+[[providers]]
+id = "icon"
+kind = "open_meteo"
+model = "icon_seamless"
+group = "icon"
+interval_seconds = 3600
+
+# [[providers]]
+# id = "official"
+# kind = "qweather_alert"
+# group = "official"
+# host = "your-account-host.example.invalid"
+# key_file = "/run/secrets/qweather_key"
+# interval_seconds = 900
+
+# [[providers]]
+# id = "regional"
+# kind = "qweather_daily"
+# group = "qweather"
+# host = "your-account-host.example.invalid"
+# key_file = "/run/secrets/qweather_key"
+# daily_only = true
+
+# [[webhooks]]
+# id = "phone"
+# url = "http://bark:8080/events"
+# token_file = "/run/secrets/webhook_token"

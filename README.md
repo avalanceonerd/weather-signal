@@ -2,7 +2,7 @@
 
 Weather Signal 是一个面向自托管用户的天气异常提醒项目。它为固定地点保存多个来源的预报，判断降雨、降温和阵风是否值得提醒，并通过 Webhook 把事件送到使用者选择的服务。天气平稳时也会留下当天的判断，方便事后核对漏报和误报。
 
-**项目阶段：架构设计。** 当前仓库提供公开设计、插件契约、事件样例和 Compose 草案。天气采集程序、Bark 接收器和可拉取的镜像均在开发计划内。
+**首个可运行版本。** 核心与可选 Bark 接收器均可从源码构建。示例使用虚构地点、无需凭证并默认只记录。安装、配置、本地反馈和测试步骤见[快速开始](docs/quickstart.md)。
 
 ## 数据怎样流动
 
@@ -23,6 +23,6 @@ Weather Signal 是一个面向自托管用户的天气异常提醒项目。它�
 | 了解调度、默认阈值、反馈评分和数据保留 | [系统设计](docs/design.md) |
 | 添加一个天气来源，或给聊天机器人、手机等编写接收器 | [插件与 Webhook 契约](docs/plugins.md) |
 | 查看接收器将收到的字段 | [虚构的事件样例](examples/event.v1.json) |
-| 规划 Docker 部署和版本升级 | [镜像与部署约定](docs/container.md) · [Compose 草案](deploy/compose.example.yaml) |
+| 规划 Docker 部署和版本升级 | [镜像与部署约定](docs/container.md) · [Compose 示例](deploy/compose.example.yaml) |
 
 Python 核心和 SQLite 设计为一个容器。使用自有 Webhook 服务时只需核心；选用 Bark 时再启动适配器。提供方凭证、地点和通知地址由各部署自行配置。参与迭代可先在 issue 说明数据源覆盖范围、字段定义、授权方式和可回放的虚构样例。
